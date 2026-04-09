@@ -1,0 +1,72 @@
+@startuml Config System
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Config System — Three Tiers
+
+package "Bootstrap (config.json)" as Boot #LightYellow {
+    card "bot" as bot {
+        token
+        admin_id
+        name
+    }
+    card "server" as srv {
+        database.mongoose.connectionUri
+        database.mongoose.connectionOptions
+        fileStorage.path
+        port / uri
+    }
+    card "ui" as ui {
+        show_logo
+        show_commands
+        dev_mode
+    }
+    card "logging" as log {
+        log_level
+        log_to_file
+    }
+}
+
+package "System (MongoDB)" as Sys #LightBlue {
+    card "scraper" as scraper {
+        serpApiKey
+        yandexXmlKey
+        userAgent
+        googleSheets.*
+    }
+    card "custom_module" as custom {
+        any_key
+    }
+}
+
+package "User (MongoDB)" as Usr #LightGreen {
+    card "preferences" as prefs {
+        messageWidth
+        theme
+    }
+}
+
+note bottom of Boot
+    Read synchronously before
+    MongoDB connects.
+    Set via /config (writes file)
+end note
+
+note bottom of Sys
+    Shared across all users.
+    Migrated from config.json on first run.
+    Set via /config <module> <key> <value>
+end note
+
+note bottom of Usr
+    Per-user overrides.
+    Priority: user > system > defaults
+    Set via /config <module> <key> <value>
+end note
+
+rectangle "Read Priority" as RP {
+    (defaults) -> (system config) : override
+    (system config) -> (user config) : override
+}
+
+@enduml

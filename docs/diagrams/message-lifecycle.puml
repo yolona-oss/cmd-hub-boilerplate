@@ -1,0 +1,60 @@
+@startuml Message Lifecycle
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Message Lifecycle Flow
+
+actor User
+participant "TelegramUI" as TG
+participant "MessageLifecycleManager" as ML
+database "MongoDB\nPendingDelete" as DB
+
+== Startup ==
+
+TG -> ML : restoreAndCleanup()
+ML -> DB : find all pending
+DB --> ML : pending messages
+loop Each pending
+    ML -> TG : deleteMessage(userId, msgId)
+end
+ML -> DB : deleteMany({})
+
+== Message Sent ==
+
+User -> TG : interaction
+TG -> TG : replyByCommandResult()
+TG -> ML : track(userId, msgId, type)
+
+alt type = 'system' (TTL 60s)
+    ML -> DB : upsert pending
+    ML -> ML : setTimeout(60s)
+    ... 60 seconds later ...
+    ML -> TG : deleteMessage()
+    ML -> DB : delete pending
+else type = 'builder' (event-driven)
+    ML -> DB : upsert pending
+    note right: No timer.\nDeleted when build completes.
+else type = 'result' (never)
+    ML -> ML : skip (not tracked)
+else type = 'dashboard' (event-driven)
+    ML -> DB : upsert pending
+    note right: Deleted on service detach\nor /wipe_chat
+end
+
+== Build Completes ==
+
+TG -> ML : scheduleCleanupByType('builder', 5000)
+... 5 seconds ...
+ML -> ML : cleanupByType(userId, 'builder')
+loop Each builder message
+    ML -> TG : deleteMessage()
+    ML -> DB : delete pending
+end
+
+== Shutdown ==
+
+TG -> ML : persistAll()
+ML -> DB : upsert all tracked
+note right: Ensures crash recovery.\nNext startup will clean these up.
+
+@enduml

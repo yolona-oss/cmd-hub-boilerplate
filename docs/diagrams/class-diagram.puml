@@ -1,0 +1,210 @@
+@startuml Class Diagram
+!theme plain
+skinparam backgroundColor #FEFEFE
+skinparam classAttributeIconSize 0
+
+title Core Class Diagram
+
+package "UI Layer" {
+    abstract class BaseUI<Ctx> {
+        +dispatcher: CmdDispatcher
+        +lifecycle: MessageLifecycleManager
+        #plugins: IUIPlugin[]
+        +use(plugin): this
+        +sendMessage(userId, text, markup?)
+        +editMessage(userId, msgId, text, markup?)
+        +deleteMessage(userId, msgId)
+        +trackedSend(userId, text, type)
+        #{abstract} sendMessageImpl()
+        #{abstract} editMessageImpl()
+        #{abstract} deleteMessageImpl()
+    }
+
+    class TelegramUI {
+        +bot: Telegraf
+        -setupAuth()
+        -setupCommands()
+        -setupActions()
+        +run()
+        +terminate()
+    }
+
+    class CLIUI {
+        -rl: readline.Interface
+        +run()
+        +terminate()
+    }
+
+    BaseUI <|-- TelegramUI
+    BaseUI <|-- CLIUI
+}
+
+package "Command Processing" {
+    class CmdDispatcher<Ctx> {
+        -cmd_registry: Map
+        -active_services: Map
+        -dashboards: Map
+        +register(entry)
+        +registerMany(entries)
+        +done()
+        +handleCommand(cmd, text, ctx, ui)
+        +UserActiveServices(userId)
+        +getDashboard(userId, name)
+    }
+
+    class CommandBuilder {
+        +startBuild(userId, cmd, desc, ctxs, mode?, savedData?)
+        +handle(userId, input): EvaluationResult
+        +isUserOnBuild(userId): boolean
+        +compile(userId, cmd, input, ctx, dispatcher)
+    }
+
+    class CommandInvoker<Ctx> {
+        +invoke(userId, compiled, ctx, ui)
+        +invokeFunc(userId, compiled, ctx, ui)
+        +invokeService(userId, compiled, ctx, ui)
+    }
+
+    class CBParser {
+        -state: ParserStateType
+        -arguments: IArgumentCompiled[]
+        -waitNextBuf
+        +SavedData: Record
+        +parseNextToken(token)
+        +findDescriptorByName(name)
+        +ReadArgs
+        +State
+    }
+
+    CmdDispatcher *-- CommandBuilder
+    CmdDispatcher *-- CommandInvoker
+    CommandBuilder ..> CBParser : creates
+}
+
+package "Service Layer" {
+    abstract class BaseCommandService<DataType> {
+        #data: DataType
+        -_isRunning: boolean
+        -_intercomActions: IntercomAction[]
+        #{abstract} runWrapper()
+        #{abstract} terminateWrapper()
+        +{abstract} receiveMsg(msg, args)
+        +{abstract} clone(userId, input?)
+        +Initialize()
+        +run()
+        +terminate()
+        #sendToWorld(msg)
+        #sendToError(msg)
+        #registerIntercom(action)
+        #removeIntercom(id)
+        #setSessionDataValue(path, value)
+        #setConfigValue(path, value)
+    }
+
+    class CmdServiceData<C, P, M, S> {
+        +config: C
+        +params: P
+        +messages: M
+        +sessionId: string
+        +sessionData: S
+    }
+
+    BaseCommandService --> CmdServiceData : uses
+}
+
+package "Dashboard" {
+    class ServiceDashboard<Ctx> {
+        +progress: ProgressTracker
+        -channels: Map<ChannelName, Channel>
+        -intercomActions: IntercomAction[]
+        +attach()
+        +detach()
+        +destroy()
+        +reattach()
+        +setProgress(name, current, total)
+        +setProgressStatus(name, status)
+        +appendLine(channel, line)
+        +toggleChannel(name)
+        +handleCallback(action)
+        +renderNow()
+    }
+
+    class ProgressTracker {
+        -entries: Map<string, ProgressEntry>
+        +set(name, current, total)
+        +setStatus(name, status)
+        +remove(name)
+        +render(maxWidth): string
+    }
+
+    ServiceDashboard *-- ProgressTracker
+    ServiceDashboard ..> BaseCommandService : binds events
+}
+
+package "Config" {
+    class ConfigRegistry {
+        {static} +register(module)
+        {static} +get(name, userId?)
+        {static} +set(name, path, value, userId?)
+        {static} +getBootstrap(name)
+        {static} +getSystem(name)
+        {static} +getUser(name, userId)
+        {static} +migrateToMongoDB()
+        {static} +list()
+        {static} +describe(name, userId?)
+    }
+}
+
+package "Message Lifecycle" {
+    class MessageLifecycleManager<Ctx> {
+        -tracked: Map<string, TrackedMessage[]>
+        +track(userId, msgId, type)
+        +cleanup(userId, msgId)
+        +cleanupByType(userId, type)
+        +scheduleCleanupByType(userId, type, delay)
+        +cleanupAll(userId)
+        +restoreAndCleanup()
+        +persistAll()
+    }
+
+    BaseUI *-- MessageLifecycleManager
+}
+
+package "Database" {
+    class Manager {
+        userId: number
+        name: string
+        messageWidth?: number
+        account: ObjectId
+    }
+
+    class Account {
+        owner_id: ObjectId
+        module_ids: ObjectId[]
+        +getModuleByNameOrCreate(name)
+    }
+
+    class AccountModule {
+        name: string
+        data: Mixed
+        +getSessions()
+        +createAndApplySession(dto)
+    }
+
+    class AccountSession {
+        name: string
+        data: Mixed
+        expirity: number
+    }
+
+    Manager --> Account
+    Account --> AccountModule
+    AccountModule --> AccountSession
+}
+
+CmdDispatcher ..> ServiceDashboard : creates
+CommandInvoker ..> BaseCommandService : invokes
+BaseCommandService ..> AccountModule : persists config
+BaseCommandService ..> AccountSession : persists session
+
+@enduml

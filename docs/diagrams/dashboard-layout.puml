@@ -1,0 +1,55 @@
+@startuml Dashboard Layout
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Dashboard Message Structure
+
+salt
+{+
+    {
+        ⚙ scraper | session: default_session
+        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    }
+    {
+        ⏳ Progress:
+        | scraping: | [=========>----------] [45%] 450/1000 |
+        |  google: | FAILED |
+        |  avito: | [===============>----] [80%] 450/1000 |
+    }
+    {
+        📧 Msg:
+        |  avito: 400 found, 450 total unique |
+        |  google: FAILED |
+    }
+    {
+        ❗ Err:
+        |  (empty) |
+    }
+    --
+    {
+        [⏳ Progress ✔] | [📧 Msg ✔] | [❗ Err ✔] | [🔍 Log ✗]
+    }
+    {
+        [⏳ Pause] | [✖ Stop]
+    }
+    {
+        [📄 Export Now]
+    }
+}
+
+note right
+    **Button Groups:**
+    Row 1: Channel toggles (type='name')
+    Row 2: Controls (type='value')
+    Row 3: Intercom actions (type='aux')
+
+    **Channels are togglable:**
+    Click [📧 Msg ✔] → hides message section
+    Click again → shows it back
+
+    **Budget: 4090 chars**
+    Priority: header → progress → channels
+    Oldest lines trimmed if needed
+end note
+
+@enduml

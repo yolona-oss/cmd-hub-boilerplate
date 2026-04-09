@@ -1,0 +1,80 @@
+@startuml Builder State Machine
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Builder Parser State Machine
+
+state IDLE {
+    IDLE : Waiting for argument\nselection or action
+}
+
+state WAIT_NEXT_V {
+    WAIT_NEXT_V : Argument selected\nBuffering type info
+}
+
+state PAIR {
+    PAIR : Pair name accepted\nWaiting for transition
+}
+
+state PAIR_VALUE {
+    PAIR_VALUE : Pair name set\nWaiting for value input
+}
+
+state POSITIONAL {
+    POSITIONAL : Positional selected\nWaiting for value input
+}
+
+state STAND_ALONE {
+    STAND_ALONE : Standalone toggling
+}
+
+state ARG_CTX_SEL {
+    ARG_CTX_SEL : Context selection\nShowing available contexts
+}
+
+[*] --> IDLE
+
+IDLE --> WAIT_NEXT_V : --name or -flag\n(setWaitNextBuf)
+IDLE --> ARG_CTX_SEL : __switch__\n(switchToArgCtxSelection)
+IDLE --> IDLE : cancel / execute
+
+WAIT_NEXT_V --> PAIR : type=pair\n(transitByBuf)
+WAIT_NEXT_V --> POSITIONAL : type=positional\nDOUBLE_DASH token\n(transitByBuf, wait)
+WAIT_NEXT_V --> POSITIONAL : type=positional\nTEXT token\n(transitByBuf, continue)
+WAIT_NEXT_V --> STAND_ALONE : type=standalone\n(transitByBuf)
+
+PAIR --> PAIR_VALUE : setPairName\n(name stored, value='')
+PAIR_VALUE --> IDLE : TEXT value\n(setPairValue)
+PAIR_VALUE --> IDLE : --other / -other\n(abort pair, reset)
+
+POSITIONAL --> IDLE : TEXT value\n(setPositional)
+POSITIONAL --> IDLE : --other / -other\n(abort, reset)
+
+STAND_ALONE --> IDLE : toggle on\n(setStandalone)
+STAND_ALONE --> IDLE : toggle off\n(unset-standalone)
+
+ARG_CTX_SEL --> IDLE : context name\n(switchArgCtx)
+
+note right of WAIT_NEXT_V
+    waitNextBuf stores:
+    - type: pair|positional|standalone
+    - value: arg name
+    - tokenType: TEXT|DOUBLE_DASH|SINGLE_DASH
+end note
+
+note bottom of PAIR_VALUE
+    If user clicks another arg button
+    instead of typing value:
+    incomplete pair is removed,
+    state resets to IDLE
+end note
+
+note bottom of POSITIONAL
+    TEXT token = direct value input
+    (non-mandatory mode)
+
+    DOUBLE_DASH = button click
+    (interactive mode, wait for next step)
+end note
+
+@enduml

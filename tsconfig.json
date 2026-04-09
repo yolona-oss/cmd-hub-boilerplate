@@ -1,0 +1,37 @@
+{
+    "ts-node": {
+        "require": ["tsconfig-paths/register"],
+        "swc": true,
+        "files": true
+    },
+
+    "compilerOptions": {
+        "incremental": true,
+        "target": "esnext",
+        "module": "commonjs",
+        "allowJs": true,
+        "strict": true,
+        "noImplicitAny": true,
+        "noUnusedParameters": true,
+        "noImplicitReturns": true,
+        "resolveJsonModule": true,
+        "moduleResolution": "node",
+        "esModuleInterop": true,
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "outDir": "./build",
+        "baseUrl": "./",
+        "declaration": false,
+        "paths": {
+            "@cmd-hub/*": ["./node_modules/@cmd-hub/core/src/*"],
+            "@core/*":    ["./node_modules/@cmd-hub/core/src/*"],
+            "@logger":    ["./node_modules/@cmd-hub/core/src/application/logger"],
+            "@config":    ["./src/config"],
+            "@utils/*":   ["./node_modules/@cmd-hub/core/src/utils/*"]
+        }
+    },
+    "include": ["./src/**/*"],
+    "exclude": ["node_modules"]
+}

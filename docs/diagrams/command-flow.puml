@@ -1,0 +1,63 @@
+@startuml Command Flow
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Command Processing Flow
+
+actor User
+participant "TelegramUI" as TG
+participant "CmdDispatcher" as Disp
+participant "HandleAlias" as Alias
+participant "HandleBuilder" as Builder
+participant "HandleSequence" as Seq
+participant "HandleInvokation" as Invoke
+participant "CommandInvoker" as CI
+
+User -> TG : /command args
+TG -> Disp : handleCommand(cmd, text, ctx, ui)
+
+Disp -> Alias : handle(request)
+note right: Resolve aliases\n(CmdAlias from MongoDB)
+Alias --> Disp : pass to next
+
+Disp -> Builder : handle(request)
+alt All args passed
+    Builder --> Disp : pass to next
+else Needs args
+    Builder -> Builder : startBuild()\nShow inline keyboard
+    Builder --> TG : IHandleResult {markup, buttons}
+    TG --> User : Message with buttons
+
+    loop User fills arguments
+        User -> TG : Click button / type value
+        TG -> Disp : handleCommand(action)
+        Disp -> Builder : handleBuildProcess()
+        Builder --> TG : Updated markup
+        TG --> User : Updated message
+    end
+
+    User -> TG : Click [Execute]
+    TG -> Disp : handleCommand(execute)
+    Disp -> Builder : handleBuildProcess()
+    note right: stepRes.IsCompiled = true
+    Builder -> CI : invoke(compiled)
+end
+
+Disp -> Seq : handle(request)
+note right: Check prev/next\nsequence constraints
+Seq --> Disp : pass to next
+
+Disp -> Invoke : handle(request)
+Invoke -> CI : compile + invoke
+
+alt Function command
+    CI -> CI : invokeFunc(proxy, ctx, ui)
+    CI --> TG : IHandleResult
+else Service command
+    CI -> CI : invokeService(userId, compiled, ctx, ui)
+    CI --> TG : IHandleResult + Dashboard
+end
+
+TG --> User : Reply message
+
+@enduml

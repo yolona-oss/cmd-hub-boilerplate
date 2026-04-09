@@ -1,0 +1,98 @@
+@startuml Data Persistence
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title MongoDB Data Model
+
+entity "Manager" as M {
+    * userId : number
+    --
+    name : string
+    isAdmin : boolean
+    online : boolean
+    avatar : ObjectId → File
+    useGreeting : boolean
+    messageWidth : number
+    account : ObjectId → Account
+}
+
+entity "Account" as A {
+    * _id : ObjectId
+    --
+    owner_id : ObjectId → Manager
+    module_ids : ObjectId[]
+}
+
+entity "AccountModule" as AM {
+    * _id : ObjectId
+    --
+    name : string
+    data : Mixed {
+        config: { ... }
+    }
+    account_id : ObjectId → Account
+    session_ids : ObjectId[]
+}
+
+entity "AccountSession" as AS {
+    * _id : ObjectId
+    --
+    name : string
+    data : Mixed {
+        count: number
+        results: any[]
+    }
+    createTime : number
+    expirity : number
+    incrementalExpirity : boolean
+}
+
+entity "SystemConfig" as SC {
+    * module : string (unique)
+    --
+    data : Mixed { ... }
+}
+
+entity "UserConfig" as UC {
+    * userId + module (unique)
+    --
+    data : Mixed { ... }
+}
+
+entity "PendingDelete" as PD {
+    * userId : string
+    --
+    messageId : string
+    type : string
+    createdAt : number
+    deleteAfter : number
+}
+
+M ||--|| A : has one
+A ||--o{ AM : has many modules
+AM ||--o{ AS : has many sessions
+
+note right of AM
+    Each service has one module per user.
+    Module stores persistent config.
+    Sessions store per-run state.
+end note
+
+note right of SC
+    One document per config module.
+    Shared across all users.
+    E.g. { module: "scraper", data: { serpApiKey: "..." } }
+end note
+
+note right of UC
+    One document per user per module.
+    E.g. { userId: "123", module: "preferences", data: { messageWidth: 48 } }
+end note
+
+note right of PD
+    Tracks messages for auto-delete.
+    Survives bot restarts.
+    Cleaned up on next startup.
+end note
+
+@enduml

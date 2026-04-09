@@ -1,0 +1,28 @@
+{
+    "show_logo": true,
+    "show_commands": true,
+    "dev_mode": true,
+
+    "bot": {
+        "token": "YOUR_BOT_TOKEN_HERE",
+        "admin_id": 0,
+        "name": "MyBot"
+    },
+
+    "server": {
+        "ngrok": { "authtoken": "" },
+        "database": {
+            "mongoose": {
+                "connectionUri": "mongodb://localhost:27017/",
+                "connectionOptions": { "dbName": "my-cmd-hub-app" }
+            },
+            "path": "./storage"
+        },
+        "fileStorage": { "path": "storage/files" },
+        "port": 7999,
+        "uri": "http://localhost:7999"
+    },
+
+    "log_level": "trace",
+    "log_to_file": false
+}

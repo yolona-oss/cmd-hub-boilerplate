@@ -1,0 +1,49 @@
+@startuml Service Lifecycle
+!theme plain
+skinparam backgroundColor #FEFEFE
+
+title Service Lifecycle
+
+[*] --> Registered : new MyService()\nregistered in dispatcher
+
+Registered --> BuilderActive : User types /service
+note right of BuilderActive
+    Builder collects arguments
+    via inline keyboard
+end note
+
+BuilderActive --> Cloned : Execute clicked\nclone(userId, inputData)
+
+Cloned --> Initializing : Initialize()
+note right of Initializing
+    Load session from MongoDB
+    (AccountModule → AccountSession)
+    Merge: defaults ← DB ← user input
+end note
+
+Initializing --> DashboardCreated : Create ServiceDashboard
+note right of DashboardCreated
+    Attach dashboard message
+    Bind service events
+    Show progress/channels/buttons
+end note
+
+DashboardCreated --> Running : run() → runWrapper()
+
+Running --> Running : sendToWorld(msg)\nemit('progress')\nregisterIntercom()
+Running --> Paused : receiveMsg('pause')
+Paused --> Running : receiveMsg('resume')
+
+Running --> Terminating : runWrapper() returns\nOR receiveMsg('stop')\nOR error
+
+Terminating --> Done : terminateWrapper()\nemit('done')
+note right of Done
+    Dashboard detaches
+    (keeps final snapshot)
+    Service removed from active list
+    Session saved to MongoDB
+end note
+
+Done --> [*]
+
+@enduml
